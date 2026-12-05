@@ -35,29 +35,58 @@ def probar_conexion():
 
 
 with gr.Blocks(title="Asistente de Docker") as demo:
-    gr.Markdown("# 🐳 Asistente de Docker\n"
-                "Computación en la Nube · Facultad de Estadística, Universidad Santo Tomás")
-    ultimo = gr.State(None)            # último resultado de esta persona (lo usa el chat)
+    gr.Markdown(
+        "# 🐳 Asistente de Docker\n"
+        "Computación en la Nube · Facultad de Estadística, Universidad Santo Tomás"
+    )
+
+    ultimo = gr.State(None)
 
     with gr.Tabs():
+
         with gr.Tab("Inicio"):
             gr.Markdown(INICIO)
             cuota = gr.Markdown(estado_cuota())
-            boton_prueba = gr.Button("Probar conexión con Gemini", variant="primary")
-            salida_prueba = gr.Textbox(label="Resultado de la prueba", lines=3)
-            boton_prueba.click(probar_conexion, outputs=[salida_prueba, cuota])
+
+            boton_prueba = gr.Button(
+                "Probar conexión con Gemini",
+                variant="primary"
+            )
+
+            salida_prueba = gr.Textbox(
+                label="Resultado de la prueba",
+                lines=3
+            )
+
+            boton_prueba.click(
+                probar_conexion,
+                outputs=[salida_prueba, cuota]
+            )
+
         with gr.Tab("🛠️ Generar"):
             asistente.pestana_generar(ultimo)
+
         with gr.Tab("🔍 Revisar"):
             asistente.pestana_revisar(ultimo)
+
+        with gr.Tab("🛡️ Seguridad"):
+            asistente.pestana_seguridad()
+
         with gr.Tab("🩺 Diagnosticar"):
             asistente.pestana_diagnosticar(ultimo)
+
         with gr.Tab("💬 Preguntar"):
             asistente.pestana_preguntar(ultimo)
 
-    gr.Markdown("⚠️ No escriba claves, contraseñas ni datos personales: en la capa gratuita de Gemini, "
-                "Google puede usar las consultas para mejorar sus productos.")
-    demo.load(estado_cuota, outputs=cuota)      # actualiza la cuota al abrir la página
+    gr.Markdown(
+        "⚠️ No escriba claves, contraseñas ni datos personales: en la capa gratuita de Gemini, "
+        "Google puede usar las consultas para mejorar sus productos."
+    )
+
+    demo.load(
+        estado_cuota,
+        outputs=cuota
+    )  # actualiza la cuota al abrir la página
 
 
 if __name__ == "__main__":

@@ -222,6 +222,37 @@ def generar(descripcion):
 def revisar(dockerfile):
     return _atender("revisar", dockerfile)
 
+def seguridad(dockerfile):
+
+    if not dockerfile or not dockerfile.strip():
+        return (
+            "✍️ Pegue su Dockerfile.",
+            pd.DataFrame()
+        )
+
+    hallazgos = reglas.analizar_seguridad(
+        dockerfile
+    )
+
+    score = reglas.calcular_score_seguridad(
+        hallazgos
+    )
+
+    tabla = reglas.tabla_seguridad(
+        dockerfile
+    )
+
+    resumen = (
+        f"### Resultado de seguridad\n\n"
+        f"**Score:** {score['score']}/100\n\n"
+        f"**Riesgo:** {score['riesgo']}\n\n"
+        f"**Hallazgos encontrados:** {score['hallazgos']}"
+    )
+
+    return (
+        resumen,
+        tabla
+    )
 
 # ---------- 3. Diagnosticar registros ----------
 
@@ -356,6 +387,41 @@ def pestana_revisar(estado):
             salidas = _salidas_propuesta()
     boton.click(revisar, inputs=[dockerfile], outputs=salidas + [estado])
 
+def pestana_seguridad():
+
+    gr.Markdown(
+        "Pegue un Dockerfile para analizar posibles riesgos de seguridad."
+    )
+
+    with gr.Row():
+
+        with gr.Column(scale=1):
+
+            dockerfile = gr.Code(
+                label="Dockerfile",
+                language="dockerfile",
+                lines=14,
+                interactive=True
+            )
+
+            boton = gr.Button(
+                "Analizar seguridad",
+                variant="primary"
+            )
+
+        with gr.Column(scale=2):
+
+            resumen = gr.Markdown()
+
+            tabla = gr.Dataframe(
+                label="Hallazgos de seguridad"
+            )
+
+    boton.click(
+        seguridad,
+        inputs=[dockerfile],
+        outputs=[resumen, tabla]
+    )
 
 def pestana_diagnosticar(estado):
     gr.Markdown("Pegue el registro (logs) de Render o de `docker build`: las últimas 30 líneas suelen "

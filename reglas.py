@@ -113,6 +113,142 @@ def tabla_practicas(propuesto, original=None):
         tabla.insert(1, "Su Dockerfile", [viejo.get(p, "➖") for p, _ in nuevo])
     return tabla
 
+def analizar_seguridad(dockerfile):
+    """
+    Analiza un Dockerfile y devuelve una lista de hallazgos de seguridad.
+    """
+
+    pares = leer_instrucciones(dockerfile)
+
+    if not pares:
+        return []
+
+    hallazgos = []
+
+    # S01 - Uso de imagen latest
+    desde = [r for p, r in pares if p == "FROM"]
+
+    if desde:
+        base = desde[-1].split()[0]
+
+        if base.endswith(":latest"):
+            hallazgos.append({
+                "id": "S01",
+                "severidad": "Alta",
+                "hallazgo": "Uso de imagen latest",
+                "descripcion": "La imagen base utiliza una versión dinámica.",
+                "recomendacion": "Utilice una versión fija."
+            })
+
+    # S02 - Credenciales expuestas
+    secretos = [
+        r for p, r in pares
+        if p in ("ENV", "ARG")
+        and re.search(
+            r"(KEY|TOKEN|SECRET|PASSWORD|PASS)\w*\s*[= ]\s*\S+",
+            r,
+            re.IGNORECASE
+        )
+    ]
+
+    if secretos:
+        hallazgos.append({
+            "id": "S02",
+            "severidad": "Crítica",
+            "hallazgo": "Credenciales expuestas",
+            "descripcion": "Se encontraron secretos escritos directamente en el Dockerfile.",
+            "recomendacion": "Utilice variables de entorno o Docker Secrets."
+        })
+
+    # S03 - Falta USER
+    usuarios = [
+        r for p, r in pares
+        if p == "USER"
+    ]
+
+    if not usuarios:
+        hallazgos.append({
+            "id": "S03",
+            "severidad": "Alta",
+            "hallazgo": "Sin usuario dedicado",
+            "descripcion": "El contenedor se ejecutará como root por defecto.",
+            "recomendacion": "Crear un usuario específico y utilizar USER."
+        })
+
+    # S04 - Falta HEALTHCHECK
+    if not any(p == "HEALTHCHECK" for p, _ in pares):
+        hallazgos.append({
+            "id": "S04",
+            "severidad": "Media",
+            "hallazgo": "Sin HEALTHCHECK",
+            "descripcion": "No existe monitoreo del estado de la aplicación.",
+            "recomendacion": "Agregar una instrucción HEALTHCHECK."
+        })
+
+    # S05 - CMD en shell form
+    arranque = [
+        r for p, r in pares
+        if p in ("CMD", "ENTRYPOINT")
+    ]
+
+    if arranque:
+        ultimo = arranque[-1]
+
+        if not ultimo.startswith("["):
+            hallazgos.append({
+                "id": "S05",
+                "severidad": "Media",
+                "hallazgo": "CMD en shell form",
+                "descripcion": "El comando de arranque no utiliza formato exec.",
+                "recomendacion": "Utilizar CMD con corchetes."
+            })
+
+    return hallazgos
+
+def calcular_score_seguridad(hallazgos):
+
+    pesos = {
+        "Crítica": 25,
+        "Alta": 15,
+        "Media": 10,
+        "Baja": 5
+    }
+
+    score = 100
+
+    for hallazgo in hallazgos:
+        score -= pesos.get(
+            hallazgo["severidad"],
+            0
+        )
+
+    score = max(score, 0)
+
+    if score >= 90:
+        riesgo = "Muy Bajo"
+    elif score >= 75:
+        riesgo = "Bajo"
+    elif score >= 50:
+        riesgo = "Medio"
+    elif score >= 25:
+        riesgo = "Alto"
+    else:
+        riesgo = "Crítico"
+
+    return {
+        "score": score,
+        "riesgo": riesgo,
+        "hallazgos": len(hallazgos)
+    }
+
+def tabla_seguridad(dockerfile):
+
+    hallazgos = analizar_seguridad(dockerfile)
+
+    if not hallazgos:
+        return pd.DataFrame()
+
+    return pd.DataFrame(hallazgos)
 
 # ---------- 3. docker-compose.yml ----------
 
@@ -203,3 +339,4 @@ def analizar_registro(registro):
         alcanzada = min(alcanzada, falla)
     tabla = pd.DataFrame(filas, columns=["Etapa", "Línea del registro", "Qué significa"])
     return tabla, alcanzada, falla
+
